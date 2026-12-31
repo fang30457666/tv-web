@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#0b0f14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="电视">
+<title>电视 · 网页版</title>
+<style>
+  :root{
+    --bg:#0b0f14; --bg2:#121820; --line:#1f2937; --fg:#e8eef7;
+    --dim:#8b9bb0; --acc:#3b82f6; --acc2:#1d4ed8;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif}
+  body{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  header{position:sticky;top:0;z-index:20;background:rgba(11,15,20,.92);
+    backdrop-filter:saturate(180%) blur(16px);-webkit-backdrop-filter:saturate(180%) blur(16px);
+    border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) 14px 10px}
+  .bar{display:flex;align-items:center;gap:10px}
+  .title{font-size:17px;font-weight:700;letter-spacing:.5px;white-space:nowrap}
+  .stat{font-size:11px;color:var(--dim);white-space:nowrap;margin-left:auto}
+  .searchwrap{position:relative;margin-top:10px}
+  .searchwrap svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);opacity:.5}
+  input[type=search]{width:100%;height:40px;padding:0 36px 0 36px;border-radius:10px;
+    border:1px solid var(--line);background:var(--bg2);color:var(--fg);font-size:15px;outline:none}
+  input[type=search]::placeholder{color:#5c6b80}
+  input[type=search]:focus{border-color:var(--acc)}
+  .clear{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:24px;height:24px;
+    border:none;background:#243044;color:var(--dim);border-radius:50%;font-size:14px;line-height:1;
+    display:none;cursor:pointer}
+  .chips{display:flex;gap:8px;overflow-x:auto;margin-top:10px;padding-bottom:2px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;padding:6px 13px;border-radius:999px;border:1px solid var(--line);
+    background:var(--bg2);color:#b9c7da;font-size:13px;white-space:nowrap;cursor:pointer}
+  .chip.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+  main{padding:12px 12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px}
+  .card{display:flex;align-items:center;gap:9px;padding:9px;border-radius:12px;
+    background:var(--bg2);border:1px solid var(--line);cursor:pointer;overflow:hidden}
+  .card:active{background:#1a2433;transform:scale(.985)}
+  .logo{width:38px;height:38px;flex:0 0 38px;border-radius:9px;background:#1b2533;
+    display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;
+    color:#8fa9c9;overflow:hidden}
+  .logo img{width:100%;height:100%;object-fit:contain}
+  .nm{font-size:13px;line-height:1.35;overflow:hidden;display:-webkit-box;
+    -webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+  .empty{text-align:center;color:var(--dim);padding:48px 20px;font-size:14px;line-height:1.8}
+  footer{color:#4d5b6e;font-size:11px;text-align:center;padding:22px 16px 8px;line-height:1.7}
+  footer a{color:#6b8199;text-decoration:none}
+  /* 播放器 */
+  #player{position:fixed;inset:0;z-index:100;background:#000;display:none}
+  #player.on{display:block}
+  #player video{width:100%;height:100%;object-fit:contain;background:#000}
+  #pbar{position:absolute;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top)) 14px 26px;
+    display:flex;align-items:center;gap:12px;background:linear-gradient(#000c,transparent);
+    transition:opacity .25s;color:#fff}
+  #pbar.hide{opacity:0;pointer-events:none}
+  #pname{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+  #close{flex:0 0 auto;width:34px;height:34px;border-radius:50%;border:none;
+    background:#ffffff26;color:#fff;font-size:17px;cursor:pointer}
+  #tip{position:absolute;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    background:#000a;color:#ffd7d7;font-size:13px;padding:9px 16px;border-radius:10px;display:none;
+    max-width:88%;text-align:center;line-height:1.5}
+  #tip.on{display:block}
+  .spinner{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;
+    border:3px solid #ffffff22;border-top-color:#fff;border-radius:50%;
+    animation:spin .9s linear infinite;display:none}
+  .spinner.on{display:block}
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <div class="title">电视</div>
+    <div class="stat" id="stat">载入中…</div>
+  </div>
+  <div class="searchwrap">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8b9bb0" stroke-width="2">
+      <circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path>
+    </svg>
+    <input id="q" type="search" placeholder="搜索台名，如 CCTV、湖南、凤凰" autocomplete="off"
+           autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+    <button class="clear" id="clr" aria-label="清空">×</button>
+  </div>
+  <div class="chips" id="chips"></div>
+</header>
+
+<main>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" style="display:none"></div>
+</main>
+
+<footer>
+  频道清单来自 <a href="https://github.com/iptv-org/iptv" target="_blank" rel="noopener">iptv-org</a>（开源，Unlicense）<br>
+  纯静态页面 · 不安装任何 App · 不授予任何权限 · 数据不经过你的电脑
+</footer>
+
+<div id="player">
+  <video id="v" playsinline webkit-playsinline controls preload="none"></video>
+  <div id="pbar">
+    <div id="pname"></div>
+    <button id="close" aria-label="关闭">✕</button>
+  </div>
+  <div class="spinner" id="spin"></div>
+  <div id="tip"></div>
+</div>
+
+<script id="boot" type="application/json">[{"n":"CGTN Global Biz (1080p)","u":"https://fastlive.cctvplus.com/out/v1/2b3d8a0c805d437f9dc85b764c2ac599/index.m3u8","g":"财经","l":"https://i.imgur.com/qBmomnF.png"},{"n":"Hong Kong International Business Channel (1080p) [Geo-blocked]","u":"https://hoytv-live-stream.hoy.tv/ch76/index-fhd.m3u8","g":"财经","l":"https://i.imgur.com/jaIdkbz.png"},{"n":"Jiangxi Economy & Life Channel","u":"https://play-live-hls.jxtvcn.com.cn/live-city/tv_jxtv3.m3u8","g":"财经","l":"https://www.tvchinese.net/uploads/tv/jxtv3.jpg"},{"n":"CCTV-9 (576i)","u":"https://xykt-fix.github.io/Y77.m3u8","g":"纪实","l":"https://i.imgur.com/3tivvMm.png"},{"n":"Love Nature (720p)","u":"https://jmp2.uk/plu-66df8a29b25d2b0008fc5fe0.m3u8","g":"纪实","l":"https://tv.lovenature.com/wp-content/uploads/2024/10/LoveNature2024_Logo_full_colour-copy.png"},{"n":"Love Nature HD (1080p)","u":"https://mumbai-edge.smartplaytv.in/LoveNature/index.m3u8","g":"纪实","l":"https://tv.lovenature.com/wp-content/uploads/2024/10/LoveNature2024_Logo_full_colour-copy.png"},{"n":"Zhejiang Education Technology Channel","u":"https://ali-m-l.cztv.com/channels/lantian/channel10/1080p.m3u8","g":"教育","l":"https://i.imgur.com/MAa36aQ.png"},{"n":"Yichang Sanxia Travel & Life Channel","u":"https://liveplay.ycrmt.cn/sxgd/lysh.m3u8","g":"旅游","l":"https://www.tvchinese.net/uploads/tv/ycsxlysh.jpg"},{"n":"Anhui TV (1080p)","u":"https://restream.pdtvhd.com/memfs/c1cd2ed0-3b2b-4c25-af98-a7fb0b1eb130.m3u8","g":"其他","l":"https://i.imgur.com/gDn101f.png"},{"n":"Bread TV (720p)","u":"https://video.bread-tv.com:8091/hls-live24/online/index.m3u8","g":"其他","l":"https://bread-tv.com/uploads/allimg/241202/9_1836542371.png"},{"n":"Guangdong Satellite TV [Not 24/7]","u":"https://h5cul1yar48um3t.wcetv.com/hls/gdsatellite.m3u8","g":"其他","l":"https://parco-zh.github.io/demo/guangdong.jpg"},{"n":"Nei Monggol TV (960p)","u":"https://cdn4.skygo.mn/live/disk1/NeigMGL/HLSv3-FTA/NeigMGL.m3u8","g":"其他","l":"https://i.imgur.com/WeugJBE.png"},{"n":"RTHK TV 31 (1080p) [Geo-blocked]","u":"https://rthktv31-live.akamaized.net/hls/live/2036818/RTHKTV31/master.m3u8","g":"其他","l":"https://i.imgur.com/kf818kM.png"},{"n":"RTHK TV 32 (1080p) [Geo-blocked]","u":"https://rthktv32-live.akamaized.net/hls/live/2036819/RTHKTV32/master.m3u8","g":"其他","l":"https://i.imgur.com/MXLuUoU.png"},{"n":"RTHK TV 33 (1080p) [Geo-blocked]","u":"https://rthktv33-live.akamaized.net/hls/live/2101641/RTHKTV33/master.m3u8","g":"其他","l":"https://i.imgur.com/2MProun.png"},{"n":"Shenzhen Satellite TV (2160p)","u":"https://livepull-tcms.sztv.com.cn/live/sz4Kpgm.m3u8","g":"其他","l":""},{"n":"TechStorm (720p) [Geo-blocked]","u":"https://cdn-telkomsel-01.akamaized.net/Content/HLS/Live/channel(abe4ead2-1a88-4330-9f41-382fcf94bba2)/index.m3u8","g":"其他","l":"https://i.imgur.com/fAprFBJ.png"},{"n":"Xinjiang TV 1","u":"https://klmysjtzb.rcsxzx.com/hls/klmy2.m3u8","g":"其他","l":"https://i.imgur.com/VLaQYn4.png"},{"n":"Xizang TV Chinese","u":"https://pili-live-hls-zdzz-tv.zzxwcm.cn/zdzz-tv/nqzh.m3u8","g":"其他","l":"https://i.imgur.com/V0v3ST5.png"},{"n":"Xizang TV Tibetan","u":"https://live.vtibet.cn/live/ZYWS20261016.stream.m3u8","g":"其他","l":"https://i.imgur.com/NtvfnVV.png"},{"n":"Zhejiang International Channel","u":"https://ali-m-l.cztv.com/channels/lantian/channel10/1080p.m3u8","g":"其他","l":"https://i.imgur.com/XOL1Hph.png"},{"n":"BabyFirst (720p)","u":"https://cdn.fast.jwp.services/v1/channel/1_jB6940Ei_TvhvIHDL/manifest.m3u8","g":"少儿","l":"https://i.imgur.com/WxLHBwu.png"},{"n":"Jilin City Channel","u":"https://lsfb.avap.jilintv.cn/zqvk7vpj/channel/7e8474e6daea44ccaa5aa2300191439e/index.m3u8","g":"生活","l":"https://www.tvchinese.net/uploads/tv/jldspd.jpg"},{"n":"Jilin Lifestyle Channel","u":"https://lsfb.avap.jilintv.cn/zqvk7vpj/channel/0a76740c72b74fabae611845aa21e06a/index.m3u8","g":"生活","l":"https://www.tvchinese.net/uploads/tv/jlshpd.jpg"},{"n":"CCTV-5+ (1080p)","u":"https://php.jdshipin.com/TVOD/iptv.php?id=cctv5p","g":"体育","l":"https://i.imgur.com/OK8mdJV.png"},{"n":"TDM Sports (720p)","u":"https://live3.tdm.com.mo/ch4/sport_ch4.live/playlist.m3u8","g":"体育","l":"https://i.imgur.com/AsWLf8S.png"},{"n":"Hakka TV [Not 24/7]","u":"https://h5cul1yar48um3t.wcetv.com/hls/hakkatv.m3u8","g":"文化","l":"https://i.imgur.com/1CdGSbU.png"},{"n":"Lanzhou Culture & Tourism Channel","u":"https://liveplus.lzr.com.cn/wlpd/HD/live.m3u8","g":"文化","l":"https://www.tvchinese.net/uploads/tv/lanzhou.jpg"},{"n":"China en Vivo (1080p)","u":"https://fastlive.cctvplus.com/out/v1/e5288609a5e946c2882c797ef969b826/index.m3u8","g":"文化纪实","l":"https://i.imgur.com/xN3thUv.png"},{"n":"Chine Merveille (1080p)","u":"https://fastlive.cctvplus.com/out/v1/a0730029752d4af7b1e5cc03d4e9c361/index.m3u8","g":"文化纪实","l":"https://i.imgur.com/FlbLRC4.png"},{"n":"Close-Up China (1080p)","u":"https://fastlive.cctvplus.com/out/v1/8b4721e0e55f41c0b6dc1f62a79f4a2d/index.m3u8","g":"文化纪实","l":"https://i.imgur.com/Erol9gj.png"},{"n":"Discovering China (1080p)","u":"https://fastlive.cctvplus.com/out/v1/8442c3bfd4c64a3984389328f6087879/index.m3u8","g":"文化纪实","l":"https://i.imgur.com/wr2bLaA.png"},{"n":"Anshun Comprehensive News Channel","u":"https://hplayer1.juyun.tv/camera/154379194.m3u8","g":"新闻","l":"https://www.tvchinese.net/uploads/tv/anshun.jpg"},{"n":"Berita RTM (1080p)","u":"https://d25tgymtnqzu8s.cloudfront.net/smil:berita/playlist.m3u8?id=5","g":"新闻","l":"https://i.imgur.com/1Xzxsgl.png"},{"n":"CCTV+ 1 (600p) [Not 24/7]","u":"https://cd-live-stream.news.cctvplus.com/live/smil:CHANNEL1.smil/playlist.m3u8","g":"新闻","l":"https://i.imgur.com/U8d4Is6.png"},{"n":"CCTV+ 2 (600p) [Not 24/7]","u":"https://cd-live-stream.news.cctvplus.com/live/smil:CHANNEL2.smil/playlist.m3u8","g":"新闻","l":"https://i.imgur.com/qSg862A.png"},{"n":"CGTN (1080p)","u":"https://amg00405-rakutentv-cgtn-rakuten-i9tar.amagi.tv/master.m3u8","g":"新闻","l":"https://upload.wikimedia.org/wikipedia/commons/thumb/8/81/CGTN.svg/960px-CGTN.svg.png"},{"n":"Changsha News Channel","u":"https://35848-live.hlsplay.aodianyun.com/guangdianyun_35848/tv_channel_346.m3u8?auth_key=1827562249-0-0-3d20ddee1ec840d7460ac6e3a9cb32e2&extra_key=fOKBT4wd6Ly9yyWc2DnUZK9Ki3jOG8lMk2JyW3IB3Vw2Qz0n2GmuEDSAwOXwT1MQep7g8bjXc48HDDQRGQYbrCBTwhc3JvN3RvVVvNll6R0V0XR8XapWcdErfz_T8Oen711krdRrOjqh-TsA5tzmoGXmgSo1mGkqM6UUtZsAilo","g":"新闻","l":"https://www.tvchinese.net/uploads/tv/csxwpd.jpg"},{"n":"DHA (720p) [Not 24/7]","u":"https://603c568fccdf5.streamlock.net/live/dhaweb1_C5efC/playlist.m3u8","g":"新闻","l":"https://i.imgur.com/VZhag2x.png"},{"n":"Jingmen Comprehensive News Channel","u":"https://stream.jmtv.com.cn/xwzh/sd/live.m3u8?_upt=341f4b8e1791883036","g":"新闻","l":"https://www.tvchinese.net/uploads/tv/jmsxwpd.jpg"},{"n":"Lanzhou Comprehensive News Channel","u":"https://liveplus.lzr.com.cn/xwzh/HD/live.m3u8","g":"新闻","l":"https://p3-pc.douyinpic.com/img/aweme-avatar/tos-cn-avt-0015_c2a13a952c0111b21f081d672798c8ed~c5_300x300.jpeg?from=2956013662"},{"n":"TTV News [Not 24/7]","u":"https://hzbq8pjnoxu7ez0.wcetv.com/hls/master-ttvnews.m3u8","g":"新闻","l":"https://i.imgur.com/AfkK0gv.png"},{"n":"CCTV-6 [Geo-blocked]","u":"https://live.eac-news.com/CCTV/streams/cctv6.m3u8","g":"影视","l":"https://i.imgur.com/rFiaef7.png"},{"n":"HomePlus","u":"https://homeplushls.wns.live/hls/stream.m3u8","g":"影视","l":""},{"n":"Jiangxi Movie Channel","u":"https://play-live-hls.jxtvcn.com.cn/live-city/tv_jxtv4.m3u8","g":"影视","l":"https://www.tvchinese.net/uploads/tv/jiangxi.jpg"},{"n":"Jilin Movie Channel","u":"https://lsfb.avap.jilintv.cn/zqvk7vpj/channel/906341e6f19b4c4bacdc89941eb85d12/index.m3u8","g":"影视","l":"https://www.tvchinese.net/uploads/tv/jlyspd.jpg"},{"n":"Thrill (540p)","u":"https://cdn10jtedge.indihometv.com/atm/DASH/thrill/manifest.mpd","g":"影视","l":"https://i.imgur.com/Y282owj.png"},{"n":"Channel U (720p)","u":"https://cdn.qd.je/163189/chu","g":"娱乐","l":"https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Mediacorp_Channel_U_2023.svg/960px-Mediacorp_Channel_U_2023.svg.png"},{"n":"KIX (1080p)","u":"https://freem3u.xyz/api/live/play.m3u8?vid=9901","g":"娱乐","l":"https://i.imgur.com/zWcUAdb.png"},{"n":"meWATCH LIVE 1 (1080p)","u":"https://tglmp04.akamaized.net/out/v1/898b1cbac7c747e3b1f3deb460e9b67e/manifest.mpd","g":"娱乐","l":"https://i.imgur.com/ppxUDxB.png"},{"n":"TDM Entertainment (720p)","u":"https://live3.tdm.com.mo/ch6/hd_ch6.live/playlist.m3u8","g":"娱乐","l":"https://i.imgur.com/7ml2bfx.png"},{"n":"Hunan Politics & Law Channel","u":"https://35848-live.hlsplay.aodianyun.com/guangdianyun_35848/tv_channel_348.m3u8?auth_key=1827562234-0-0-3a3362dd1bca568e5559d54214246b2d&extra_key=L5knV2eac1t9qWpBm7xrAnivXAkS6PPtFET3cVPD1uJ9CNJVagjyqkbvFCi261BeJL1hcFhLqBQSMyYb6-cXhEUTjcnI21o0QsWJpQeCib2FBvBy8ArTooN5Pn5uwsYRXNN8MmQtxmjGfTQI24x69QMi3zE3YhoxAOaz5nWy8GA","g":"政务","l":"https://www.tvchinese.net/uploads/tv/cszfpd.jpg"},{"n":"ABN China (720p)","u":"https://mediaserver.abnvideos.com/streams/abnchina.m3u8","g":"宗教","l":"https://i.imgur.com/zagVLQH.png"},{"n":"God Stands TV Chinese","u":"https://online.godstands.tv:5443/WebRTCApp/streams/chineselive.m3u8","g":"宗教","l":"https://i.imgur.com/EO6cYUI.png"},{"n":"Good 2 (720p)","u":"https://live.streamingfast.net/osmflivech2.m3u8","g":"宗教","l":"https://i.imgur.com/YxFRoft.png"},{"n":"Good TV (Taiwan) (720p) [Not 24/7]","u":"https://live.streamingfast.net/osmflivech1.m3u8","g":"宗教","l":"https://i.imgur.com/k28Kc3o.png"},{"n":"LLBN TV Chinese (480p)","u":"https://brightstar-chinese-pull-secure.akamaized.net/brightstarchinese/stream.m3u8","g":"宗教","l":"https://i.imgur.com/C0jUDMn.png"},{"n":"WXTV (480p)","u":"https://mobile.ccdntech.com/transcoder/_definst_/vod164_Live/live/chunklist_w1177047531.m3u8","g":"宗教","l":"https://i.imgur.com/s8tiTeb.png"},{"n":"Baicheng TV [Geo-blocked]","u":"https://stream2.jlntv.cn/baicheng1/sd/live.m3u8","g":"综合","l":"https://www.tvchinese.net/uploads/tv/baicheng.jpg"},{"n":"CCTV-4 America","u":"https://h5cul1yar48um3t.wcetv.com/hls/cctv4.m3u8","g":"综合","l":"https://i.imgur.com/gBbLyqh.png"},{"n":"CCTV-4 Europe","u":"https://r.eu.cdn-redge.media/livehls/oeu/mt/live/cctv_4/live.livx/playlist.m3u8","g":"综合","l":"https://i.imgur.com/HGLFdfk.png"},{"n":"Channel 8 (Singapore) (720p)","u":"https://cdn.qd.je/163189/ch8","g":"综合","l":"https://upload.wikimedia.org/wikipedia/commons/thumb/5/55/Mediacorp_Channel_8_2023.svg/960px-Mediacorp_Channel_8_2023.svg.png"},{"n":"CreaTV Channel 15 (720p)","u":"https://reflect-creatv.cablecast.tv/live-13/live/stream-1/live.m3u8","g":"综合","l":"https://i.imgur.com/Lwzio0H.png"},{"n":"Dragon TV International","u":"https://restream.pdtvhd.com/memfs/0b1b95c9-3543-4af9-9fdb-cf45f1602f17.m3u8","g":"综合","l":"https://i.imgur.com/WqM6xnF.png"},{"n":"Guangdong TV America","u":"https://h5cul1yar48um3t.wcetv.com/hls/gdtv.m3u8","g":"综合","l":"https://i.imgur.com/7J4qGjA.png"},{"n":"Guangzhou TV","u":"https://tencentplaybusiness.gztv.com/live/zonghes.m3u8","g":"综合","l":"https://i.imgur.com/ff3KQXp.png"},{"n":"Guizhou TV (2160p)","u":"https://gc6b9g2jvpee.gzstv.com/live/20261203zbtest_4K.m3u8","g":"综合","l":"https://i.imgur.com/nkcKCdr.png"},{"n":"Hebei TV (540p)","u":"https://restream.pdtvhd.com/memfs/1db8c005-9365-4b32-94a4-3736987b5646.m3u8","g":"综合","l":"https://i.imgur.com/Z5Ppzbi.png"},{"n":"Hunan Economy Channel","u":"https://p8.vzan.com/slowlive/415983998730568937/live.m3u8","g":"综合","l":"https://www.tvchinese.net/uploads/tv/hnjs.jpg"},{"n":"Jiangxi City Channel","u":"https://play-live-hls.jxtvcn.com.cn/live-city/tv_jxtv2.m3u8","g":"综合","l":"https://www.tvchinese.net/uploads/tv/jxds.jpg"},{"n":"Jiangxi Public & Agriculture Channel","u":"https://play-live-hls.jxtvcn.com.cn/live-city/tv_jxtv5.m3u8","g":"综合","l":"https://www.tvchinese.net/uploads/tv/jxgg.jpg"},{"n":"Lotus TV (720p)","u":"https://cdn4.skygo.mn/live/disk1/Lotus/HLSv3-FTA/Lotus.m3u8","g":"综合","l":"https://i.imgur.com/7j8Lnog.png"},{"n":"Nanchang News & Generalist Channel","u":"https://play-live-hls.jxtvcn.com.cn/live-city/tv_nanchang.m3u8","g":"综合","l":"https://www.tvchinese.net/uploads/tv/nctv1.jpg"},{"n":"Okey (1080p)","u":"https://d25tgymtnqzu8s.cloudfront.net/smil:okey/playlist.m3u8?id=3","g":"综合","l":"https://i.imgur.com/V2jREQ5.png"},{"n":"Taiwan Indigenous TV (720p)","u":"https://streamipcfapp.akamaized.net/live/_definst_/live_720/key_b1500.m3u8","g":"综合","l":"https://i.imgur.com/QqIdVqz.png"},{"n":"TDM-Macau Satellite (720p)","u":"https://live3.tdm.com.mo/ch3/ch3.live/playlist.m3u8","g":"综合","l":"https://i.imgur.com/iIfZsD6.png"},{"n":"TV2 (Malaysia) (1080p)","u":"https://d25tgymtnqzu8s.cloudfront.net/smil:tv2/playlist.m3u8?id=2","g":"综合","l":"https://i.imgur.com/LGEdeyJ.png"},{"n":"WCETV Digital Channel 31.8","u":"https://h5cul1yar48um3t.wcetv.com/hls/wcetv318.m3u8","g":"综合","l":"https://i.imgur.com/l0UO27k.png"},{"n":"Yanbian Cinese Comprehensive Channel [Not 24/7]","u":"https://srs.iybtv.cn/video/YBTV11/index.m3u8","g":"综合","l":"https://www.tvchinese.net/uploads/tv/ybtv2.jpg"},{"n":"Yichang Sanxia General Channel","u":"https://liveplay.ycrmt.cn/sxgd/zhpd.m3u8","g":"综合","l":"https://www.tvchinese.net/uploads/tv/ycsxggpd.jpg"},{"n":"Yunnan Satellite TV (1080p)","u":"https://hwapi.yunshicloud.com/8xughf/e0bx15.m3u8","g":"综合","l":"https://www.tvchinese.net/uploads/tv/yunnantv.jpg"},{"n":"Jiangxi Children's Channel","u":"https://play-live-hls.jxtvcn.com.cn/live-city/tv_jxtv6.m3u8","g":"Animation;Kids","l":"https://www.tvchinese.net/uploads/tv/jxtv6.jpg"},{"n":"China Travel (1080p)","u":"https://fastlive.cctvplus.com/out/v1/ca6f9297b7314a63959435028af287fc/index.m3u8","g":"Culture;Documentary;Travel","l":"https://i.imgur.com/vSgY3CD.png"},{"n":"Jilin Rural Channel","u":"https://lsfb.avap.jilintv.cn/zqvk7vpj/channel/3ffc4824dce54b92be185555923ce382/index.m3u8","g":"Education;Lifestyle;Science","l":"https://www.tvchinese.net/uploads/tv/jlxcpd.jpg"},{"n":"God Stands Kids Club TV Chinese","u":"https://online.godstands.tv:5443/WebRTCApp/streams/KidsChinese.m3u8","g":"Kids;Religious","l":"https://i.imgur.com/FxDBbpz.jpeg"}]</script>
+<script>
+(function(){
+  "use strict";
+  var LIVE = [
+    "https://iptv-org.github.io/iptv/languages/zho.m3u",
+    "https://iptv-org.github.io/iptv/countries/cn.m3u"
+  ];
+  var snapshot = [];
+  try { snapshot = JSON.parse(document.getElementById('boot').textContent) || []; } catch(e){}
+
+  var all = [], curGroup = '全部', kw = '';
+  var grid = document.getElementById('grid'),
+      chips = document.getElementById('chips'),
+      stat = document.getElementById('stat'),
+      empty = document.getElementById('empty'),
+      q = document.getElementById('q'),
+      clr = document.getElementById('clr');
+
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+  function normalize(list){
+    var seen = {}, out = [];
+    list.forEach(function(c){
+      // 只保留 https 流，避免混合内容被浏览器拦截
+      if(!/^https:\/\//i.test(c.u)) return;
+      var name = String(c.n||'').trim();
+      if(!name) return;
+      var key = name.toLowerCase() + '|' + c.u;
+      if(seen[key]) return;
+      seen[key] = 1;
+      out.push({
+        n: name,
+        u: c.u,
+        g: (c.g||'未分类').trim() || '未分类',
+        l: /^https:\/\//i.test(c.l||'') ? c.l : ''
+      });
+    });
+    out.sort(function(a,b){
+      if(a.g !== b.g) return a.g.localeCompare(b.g,'zh');
+      return a.n.localeCompare(b.n,'zh');
+    });
+    return out;
+  }
+
+  function renderChips(){
+    var groups = ['全部'];
+    var m = {};
+    all.forEach(function(c){ if(!m[c.g]){ m[c.g]=1; groups.push(c.g); } });
+    chips.innerHTML = groups.map(function(g){
+      return '<div class="chip'+(g===curGroup?' on':'')+'" data-g="'+esc(g)+'">'+esc(g)+'</div>';
+    }).join('');
+  }
+
+  function render(){
+    var list = all.filter(function(c){
+      if(curGroup !== '全部' && c.g !== curGroup) return false;
+      if(!kw) return true;
+      var k = kw.toLowerCase();
+      return c.n.toLowerCase().indexOf(k) >= 0 || c.g.toLowerCase().indexOf(k) >= 0;
+    });
+    if(!list.length){
+      grid.innerHTML = '';
+      empty.style.display = 'block';
+      empty.innerHTML = kw
+        ? '没有匹配「' + esc(kw) + '」的频道<br>换个关键词试试，比如 CCTV、卫视、湖南'
+        : '这个分类暂时没有可用频道';
+      return;
+    }
+    empty.style.display = 'none';
+    var html = '', LIMIT = 400;
+    for(var i=0;i<list.length && i<LIMIT;i++){
+      var c = list[i];
+      var inner = c.l
+        ? '<img src="'+esc(c.l)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">'
+        : esc(c.n.replace(/[\[【].*$/,'').trim().charAt(0) || '台');
+      html += '<div class="card" data-i="'+all.indexOf(c)+'">'
+            +   '<div class="logo">'+inner+'</div>'
+            +   '<div class="nm">'+esc(c.n)+'</div>'
+            + '</div>';
+    }
+    grid.innerHTML = html;
+    if(list.length > LIMIT){
+      empty.style.display = 'block';
+      empty.innerHTML = '共 ' + list.length + ' 个频道，已显示前 ' + LIMIT + ' 个<br>用搜索框缩小范围';
+    }
+  }
+
+  function apply(list, note){
+    all = normalize(list);
+    renderChips();
+    render();
+    stat.textContent = all.length + ' 个频道' + (note ? ' · ' + note : '');
+  }
+
+  // 搜索
+  q.addEventListener('input', function(){
+    kw = q.value.trim();
+    clr.style.display = kw ? 'block' : 'none';
+    render();
+  });
+  clr.addEventListener('click', function(){ q.value=''; kw=''; clr.style.display='none'; render(); q.focus(); });
+
+  // 分类
+  chips.addEventListener('click', function(e){
+    var t = e.target.closest('.chip'); if(!t) return;
+    curGroup = t.getAttribute('data-g');
+    [].forEach.call(chips.children, function(c){ c.classList.toggle('on', c === t); });
+    render();
+    window.scrollTo({top:0,behavior:'smooth'});
+  });
+
+  // 解析 m3u
+  function parseM3U(text){
+    var lines = text.split(/\r?\n/), out = [];
+    for(var i=0;i<lines.length;i++){
+      if(lines[i].indexOf('#EXTINF') !== 0) continue;
+      var info = lines[i], url = '';
+      for(var j=i+1;j<Math.min(i+4,lines.length);j++){
+        if(/^https?:\/\//i.test(lines[j].trim())){ url = lines[j].trim(); break; }
+      }
+      if(!url) continue;
+      var name = info.substring(info.lastIndexOf(',')+1).trim();
+      var logo = (info.match(/tvg-logo="([^"]*)"/)||[])[1] || '';
+      var group = (info.match(/group-title="([^"]*)"/)||[])[1] || '未分类';
+      out.push({n:name, u:url, g:group, l:logo});
+    }
+    return out;
+  }
+
+  function merge(dest, src){
+    var seen = {};
+    dest.forEach(function(c){ seen[c.n.toLowerCase()+'|'+c.u] = 1; });
+    src.forEach(function(c){
+      var k = String(c.n).toLowerCase()+'|'+c.u;
+      if(!seen[k]){ seen[k] = 1; dest.push(c); }
+    });
+    return dest;
+  }
+
+  // 播放器
+  var player = document.getElementById('player'),
+      v = document.getElementById('v'),
+      pbar = document.getElementById('pbar'),
+      pname = document.getElementById('pname'),
+      tip = document.getElementById('tip'),
+      spin = document.getElementById('spin'),
+      hideTimer;
+
+  function showTip(msg, ms){
+    tip.textContent = msg; tip.classList.add('on');
+    clearTimeout(showTip._t);
+    showTip._t = setTimeout(function(){ tip.classList.remove('on'); }, ms || 5000);
+  }
+
+  function play(c){
+    pname.textContent = c.n;
+    player.classList.add('on');
+    pbar.classList.remove('hide');
+    spin.classList.add('on');
+    tip.classList.remove('on');
+    v.src = c.u;
+    try { v.load(); } catch(e){}
+    var p = v.play();
+    if(p && p.catch) p.catch(function(){ /* 需用户再点一次 */ });
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(function(){ pbar.classList.add('hide'); }, 4000);
+    try { localStorage.setItem('lastChannel', JSON.stringify(c)); } catch(e){}
+  }
+
+  v.addEventListener('playing', function(){ spin.classList.remove('on'); });
+  v.addEventListener('canplay', function(){ spin.classList.remove('on'); });
+  v.addEventListener('error', function(){
+    spin.classList.remove('on');
+    showTip('这个源播不了（可能已失效或被地区限制），换一个台试试', 6000);
+  });
+  v.addEventListener('waiting', function(){ spin.classList.add('on'); });
+
+  player.addEventListener('click', function(e){
+    if(e.target === close_btn || e.target.id === 'close'){ return; }
+    pbar.classList.toggle('hide');
+  });
+
+  var close_btn = document.getElementById('close');
+  function stop(){
+    try { v.pause(); v.removeAttribute('src'); v.load(); } catch(e){}
+    player.classList.remove('on');
+    spin.classList.remove('on');
+    tip.classList.remove('on');
+    clearTimeout(hideTimer);
+  }
+  close_btn.addEventListener('click', stop);
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') stop(); });
+
+  // 点卡片播放
+  grid.addEventListener('click', function(e){
+    var card = e.target.closest('.card'); if(!card) return;
+    var idx = parseInt(card.getAttribute('data-i'), 10);
+    var c = all[idx]; if(!c) return;
+    play(c);
+  });
+
+  // 首次渲染：先用内置快照
+  if(snapshot.length){
+    apply(snapshot, '');
+    stat.textContent = all.length + ' 个频道 · 更新中…';
+  } else {
+    stat.textContent = '正在加载…';
+  }
+
+  // 再拉实时清单
+  (async function(){
+    var got = [], ok = 0;
+    for(var i=0;i<LIVE.length;i++){
+      try{
+        var r = await fetch(LIVE[i], {cache:'no-store'});
+        if(!r.ok) continue;
+        var t = await r.text();
+        merge(got, parseM3U(t));
+        ok++;
+      }catch(e){}
+    }
+    if(ok > 0 && got.length){
+      apply(got, '已更新');
+    } else if(snapshot.length){
+      stat.textContent = all.length + ' 个频道 · 离线快照';
+    } else {
+      stat.textContent = '加载失败';
+      empty.style.display = 'block';
+      empty.innerHTML = '清单拉取失败<br>检查网络后下拉刷新重试';
+    }
+  })();
+})();
+</script>
+</body>
+</html>
